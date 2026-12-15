@@ -4,8 +4,8 @@
  */
 
 export interface RoiInputs {
-  /** Hours spent on one occurrence of the task. */
-  hoursPerTask: number;
+  /** Minutes spent on one occurrence of the task. */
+  minutesPerTask: number;
   /** Number of occurrences per month. */
   tasksPerMonth: number;
   /** Fully loaded cost per hour (EUR). */
@@ -55,7 +55,7 @@ const MONTHS = 12;
 export function validateInputs(i: RoiInputs): string[] {
   const errors: string[] = [];
   const nonNeg: (keyof RoiInputs)[] = [
-    "hoursPerTask", "tasksPerMonth", "hourlyRate", "implementationCost",
+    "minutesPerTask", "tasksPerMonth", "hourlyRate", "implementationCost",
     "softwareCostYearly", "aiApiCostYearly", "maintenanceCostYearly",
   ];
   for (const k of nonNeg) {
@@ -72,7 +72,7 @@ export function calculateRoi(i: RoiInputs): RoiResult {
   const errors = validateInputs(i);
   if (errors.length) throw new Error(`Invalid inputs: ${errors.join("; ")}`);
 
-  const hoursPerYear = i.hoursPerTask * i.tasksPerMonth * MONTHS;
+  const hoursPerYear = (i.minutesPerTask / 60) * i.tasksPerMonth * MONTHS;
   const hoursSavedPerYear = hoursPerYear * i.savingPct;
   const capacityGainPerYear = hoursSavedPerYear * i.hourlyRate;
   const realisedSavingsPerYear = capacityGainPerYear * i.realisationPct;
@@ -148,7 +148,7 @@ export interface SensitivityRow {
 }
 
 const SENSITIVE: (keyof RoiInputs)[] = [
-  "hoursPerTask", "tasksPerMonth", "hourlyRate", "savingPct", "realisationPct",
+  "minutesPerTask", "tasksPerMonth", "hourlyRate", "savingPct", "realisationPct",
   "implementationCost", "softwareCostYearly", "aiApiCostYearly", "maintenanceCostYearly",
 ];
 

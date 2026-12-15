@@ -4,14 +4,14 @@ import { toMarkdown } from "../src/markdown";
 
 // Round numbers so expected values can be verified by hand.
 const base: RoiInputs = {
-  hoursPerTask: 0.5, tasksPerMonth: 100, hourlyRate: 50, savingPct: 0.8, realisationPct: 0.5,
+  minutesPerTask: 30, tasksPerMonth: 100, hourlyRate: 50, savingPct: 0.8, realisationPct: 0.5,
   implementationCost: 6000, softwareCostYearly: 600, aiApiCostYearly: 300, maintenanceCostYearly: 100, horizonYears: 3,
 };
 
 describe("calculateRoi", () => {
   const r = calculateRoi(base);
   it("computes hours", () => {
-    expect(r.hoursPerYear).toBe(600);       // 0.5 * 100 * 12
+    expect(r.hoursPerYear).toBe(600);       // 30 min = 0.5 h; 0.5 * 100 * 12
     expect(r.hoursSavedPerYear).toBe(480);  // 600 * 0.8
   });
   it("separates capacity gain from realised savings", () => {

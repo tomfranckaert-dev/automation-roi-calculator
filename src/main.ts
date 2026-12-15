@@ -5,7 +5,7 @@ import { toMarkdown } from "./markdown";
 interface Field { key: keyof RoiInputs; label: string; step: string; group: string; pct?: boolean; hint?: string }
 
 const FIELDS: Field[] = [
-  { key: "hoursPerTask", group: "The task", label: "Hours per task", step: "0.05" },
+  { key: "minutesPerTask", group: "The task", label: "Minutes per task", step: "1" },
   { key: "tasksPerMonth", group: "The task", label: "Tasks per month", step: "1" },
   { key: "hourlyRate", group: "The task", label: "Hourly cost (€)", step: "1", hint: "Fully loaded cost, not just salary." },
   { key: "savingPct", group: "Automation effect", label: "Time saved (%)", step: "1", pct: true },
@@ -19,7 +19,7 @@ const FIELDS: Field[] = [
 
 // Illustrative example values, not measured data.
 const state: RoiInputs = {
-  hoursPerTask: 0.1, tasksPerMonth: 800, hourlyRate: 45, savingPct: 0.7, realisationPct: 0.5,
+  minutesPerTask: 6, tasksPerMonth: 800, hourlyRate: 45, savingPct: 0.7, realisationPct: 0.5,
   implementationCost: 6000, softwareCostYearly: 600, aiApiCostYearly: 300, maintenanceCostYearly: 1200, horizonYears: 3,
 };
 

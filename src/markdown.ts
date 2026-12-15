@@ -13,7 +13,7 @@ export function toMarkdown(i: RoiInputs, r: RoiResult, title = "Automation busin
   return `# ${title}
 
 ## Assumptions (user-provided, not measured)
-- Task duration: ${i.hoursPerTask} h, ${i.tasksPerMonth} times per month (${r.hoursPerYear.toFixed(0)} h/year)
+- Task duration: ${i.minutesPerTask} min, ${i.tasksPerMonth} times per month (${r.hoursPerYear.toFixed(0)} h/year)
 - Hourly cost: ${eur(i.hourlyRate)}
 - Time saved by automation: ${pct(i.savingPct)}
 - Realisation factor: ${pct(i.realisationPct)} of freed capacity becomes cash savings

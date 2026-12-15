@@ -12,7 +12,7 @@ Automation proposals often claim "saves 20 hours a week" and multiply it by an h
 A transparent calculator with explicit inputs, a realisation factor, running costs (software, AI API, maintenance), scenarios and a sensitivity analysis showing which assumption matters most.
 
 ## Key features
-- Inputs: hours, frequency, hourly cost, % time saved, realisation factor, implementation/software/AI API/maintenance costs, horizon
+- Inputs: minutes per task, frequency, hourly cost, % time saved, realisation factor, implementation/software/AI API/maintenance costs, horizon
 - Outputs: capacity gain, realisable savings, net benefit per year, payback, ROI, break-even time saving
 - Conservative / expected / optimistic scenarios (factors documented in `src/roi.ts`)
 - Sensitivity analysis (each input ±20%)

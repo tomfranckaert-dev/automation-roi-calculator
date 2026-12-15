@@ -1,5 +1,5 @@
 import "./style.css";
-import { RoiInputs, SENSITIVITY_RANGES, SensitiveKey, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
+import { RoiInputs, SCENARIO_FACTORS, SENSITIVITY_RANGES, SensitiveKey, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
 import { toMarkdown } from "./markdown";
 
 interface Field { key: keyof RoiInputs; label: string; step: string; group: string; pct?: boolean; hint?: string }
@@ -78,10 +78,14 @@ function render() {
       <div class="card"><span>ROI over ${state.horizonYears} yr</span><b>${pc(r.roi)}</b><small>net ${eur(r.netResult)}</small></div>
       <div class="card"><span>Break-even time saving</span><b>${pc(r.breakEvenSavingPct)}</b><small>vs. assumed ${pc(state.savingPct)}</small></div>
     </div>
-    <h2>Scenarios</h2><p class="note">Conservative: 70% of the time saving, 60% realisation, 30% higher implementation cost. Optimistic: 115% / 110% / 10% lower.</p>
+    <h2>Scenarios</h2>
     <table><thead><tr><th></th><th>Savings / yr</th><th>Net result</th><th>ROI</th><th>Payback</th></tr></thead><tbody>
       ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>${eur(sc[n].realisedSavingsPerYear)}</td><td>${eur(sc[n].netResult)}</td><td>${pc(sc[n].roi)}</td><td>${months(sc[n].paybackMonths)}</td></tr>`).join("")}
     </tbody></table>
+    <table class="factors"><caption>Scenario factors applied to your inputs</caption><thead><tr><th></th><th>Time saved</th><th>Realisation</th><th>Implementation cost</th></tr></thead><tbody>
+      ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>×${SCENARIO_FACTORS[n].saving}</td><td>×${SCENARIO_FACTORS[n].realisation}</td><td>×${SCENARIO_FACTORS[n].implementation}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="note">These factors are assumptions, not measurements. Percentages are capped at 100%.</p>
     <h2>What matters most</h2><p class="note">Net result over the horizon when each input moves across a realistic band (shown under each name; hover for the reason). Bars: red = downside, blue = upside versus your estimate (${eur(r.netResult)}). The bands are judgement calls, not measurements.</p>
     <div class="tornado">${tornado(r.netResult)}</div>
     <button id="export" type="button">Download business case (Markdown)</button>`;

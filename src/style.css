@@ -48,3 +48,4 @@ button:hover { background:#173f70; } button:focus-visible { outline:2px solid va
 table.factors { margin-top:10px; font-size:.82rem; color:var(--muted); }
 table.factors caption { text-align:left; font-size:.78rem; padding:0 0 4px; color:var(--muted); font-weight:600; }
 table.factors th, table.factors td { padding:6px 12px; }
+footer p { margin:4px 0; } footer a { color:var(--accent); } .built { color:var(--ink); }

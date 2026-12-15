@@ -20,7 +20,7 @@ A transparent calculator with explicit inputs, a realisation factor, running cos
 - No backend, no accounts, nothing stored
 
 ## Screenshots
-_To be added after first deploy (`docs/screenshots/`)._
+![Automation ROI Calculator](docs/screenshots/calculator.png)
 
 ## Architecture
 Pure calculation module `src/roi.ts` (no DOM) · `src/markdown.ts` (export) · `src/main.ts` (UI only). See [docs/architecture.md](docs/architecture.md).

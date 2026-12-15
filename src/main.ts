@@ -2,19 +2,19 @@ import "./style.css";
 import { RoiInputs, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
 import { toMarkdown } from "./markdown";
 
-interface Field { key: keyof RoiInputs; label: string; step: string; pct?: boolean; hint?: string }
+interface Field { key: keyof RoiInputs; label: string; step: string; group: string; pct?: boolean; hint?: string }
 
 const FIELDS: Field[] = [
-  { key: "hoursPerTask", label: "Hours per task", step: "0.05" },
-  { key: "tasksPerMonth", label: "Tasks per month", step: "1" },
-  { key: "hourlyRate", label: "Hourly cost (€)", step: "1", hint: "Fully loaded cost, not just salary." },
-  { key: "savingPct", label: "Time saved (%)", step: "1", pct: true },
-  { key: "realisationPct", label: "Realisation factor (%)", step: "1", pct: true, hint: "Share of freed hours that becomes real cash savings (fewer hired hours, no overtime, avoided hire)." },
-  { key: "implementationCost", label: "Implementation (€, one-off)", step: "100" },
-  { key: "softwareCostYearly", label: "Software (€/year)", step: "50" },
-  { key: "aiApiCostYearly", label: "AI API (€/year)", step: "50" },
-  { key: "maintenanceCostYearly", label: "Maintenance (€/year)", step: "50" },
-  { key: "horizonYears", label: "Horizon (years)", step: "1" },
+  { key: "hoursPerTask", group: "The task", label: "Hours per task", step: "0.05" },
+  { key: "tasksPerMonth", group: "The task", label: "Tasks per month", step: "1" },
+  { key: "hourlyRate", group: "The task", label: "Hourly cost (€)", step: "1", hint: "Fully loaded cost, not just salary." },
+  { key: "savingPct", group: "Automation effect", label: "Time saved (%)", step: "1", pct: true },
+  { key: "realisationPct", group: "Automation effect", label: "Realisation factor (%)", step: "1", pct: true, hint: "Share of freed hours that becomes real cash savings (fewer hired hours, no overtime, avoided hire)." },
+  { key: "implementationCost", group: "Costs", label: "Implementation (€, one-off)", step: "100" },
+  { key: "softwareCostYearly", group: "Costs", label: "Software (€/year)", step: "50" },
+  { key: "aiApiCostYearly", group: "Costs", label: "AI API (€/year)", step: "50" },
+  { key: "maintenanceCostYearly", group: "Costs", label: "Maintenance (€/year)", step: "50" },
+  { key: "horizonYears", group: "Evaluation", label: "Horizon (years)", step: "1" },
 ];
 
 // Illustrative example values, not measured data.
@@ -30,7 +30,14 @@ const months = (n: number | null) => (n === null ? "not reached" : `${n.toFixed(
 const form = document.getElementById("form") as HTMLFormElement;
 const results = document.getElementById("results") as HTMLElement;
 
+let currentGroup = "";
 for (const f of FIELDS) {
+  if (f.group !== currentGroup) {
+    currentGroup = f.group;
+    const h = document.createElement("h3");
+    h.textContent = currentGroup;
+    form.appendChild(h);
+  }
   const wrap = document.createElement("label");
   wrap.textContent = f.label;
   const input = document.createElement("input");
@@ -67,11 +74,11 @@ function render() {
       <div class="card"><span>ROI over ${state.horizonYears} yr</span><b>${pc(r.roi)}</b><small>net ${eur(r.netResult)}</small></div>
       <div class="card"><span>Break-even time saving</span><b>${pc(r.breakEvenSavingPct)}</b><small>vs. assumed ${pc(state.savingPct)}</small></div>
     </div>
-    <h2>Scenarios</h2>
+    <h2>Scenarios</h2><p class="note">Conservative: 70% of the time saving, 60% realisation, 30% higher implementation cost. Optimistic: 115% / 110% / 10% lower.</p>
     <table><thead><tr><th></th><th>Savings / yr</th><th>Net result</th><th>ROI</th><th>Payback</th></tr></thead><tbody>
       ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>${eur(sc[n].realisedSavingsPerYear)}</td><td>${eur(sc[n].netResult)}</td><td>${pc(sc[n].roi)}</td><td>${months(sc[n].paybackMonths)}</td></tr>`).join("")}
     </tbody></table>
-    <h2>Sensitivity (each input ±20%)</h2>
+    <h2>What matters most</h2><p class="note">Effect on net result when each input changes by ±20%. Inputs that multiply together (hours, volume, rate, saving, realisation) always have an equal effect; the real differences show up against the cost items.</p>
     <div class="tornado">${tornado()}</div>
     <button id="export" type="button">Download business case (Markdown)</button>`;
   document.getElementById("export")?.addEventListener("click", () => {

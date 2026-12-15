@@ -12,7 +12,10 @@ flowchart TD
     RM[roadmap.ts<br/>waves, cumulative benefit]
     A[assistant.ts<br/>demo questionnaire]
     S[storage.ts<br/>JSON export/import + validation]
-    C[charts.ts<br/>SVG strings: PICK, cumulative]
+    C[charts.ts<br/>Vega-Lite specs: PICK, roadmap, tornado]
+    F[filters.ts<br/>applyFilters, what-if, URL state]
+    M[metrics.ts<br/>definitions, medians, KPI tiles]
+    RP[report.ts<br/>top 3, not recommended]
   end
   D[data/demo-brightwater.ts<br/>seeded fictional data] --> ST
   ST[store.ts<br/>state + localStorage] --> V
@@ -20,6 +23,14 @@ flowchart TD
   R --> P
   P --> RM
   P --> C
+  P --> F
+  P --> M
+  P --> RP
+  F --> V
+  M --> V
+  RP --> V
+  C --> CH[charting.ts<br/>lazy vega-embed, highlight, keyboard]
+  CH --> V
   RM --> C
   A --> V
   S --> ST
@@ -40,6 +51,13 @@ flowchart TD
 - **PICK quadrant.** Thresholds default to the portfolio medians (user-adjustable). High impact = impact ≥ threshold; low effort = effort ≤ threshold. Implement (high/low), Challenge (high/high), Possible (low/low), Kill (low/high).
 - **Standardise first** when CV > 0.30 or the effective standardisation score ≤ 2.
 - **Roadmap.** Wave 1 = Implement without the flag; wave 2 = Challenge, plus Implement items that must standardise first; backlog = Possible; Kill = excluded. Default start months 0 / 3 / 6 (editable). Cumulative net benefit over 36 months: implementation cost at the wave start, net monthly benefit afterwards. Conservative = Q1/min minutes plus the conservative scenario factors; expected = median/PERT minutes.
+
+## Dashboard layer (DASHBOARD-STANDARD.md)
+- **Charts** are Vega-Lite specs built by pure functions in `charts.ts` (tests compile every spec with the real `vega-lite`). `charting.ts` loads `vega-embed` lazily (separate chunk), wires hover highlight (others dim to 30%), click actions and keyboard access (marks become tab stops; Enter or Space activates).
+- **Filters** are pure: `applyFilters(analyses, state)`; state (departments, quadrants, what-if realisation factor) round-trips through the URL hash (`#/matrix?dept=Finance&quad=kill&real=1.2`).
+- **Metrics** have one definition source (`DEFINITIONS` in `metrics.ts`) used by tooltips and by `docs/data-dictionary.md` (generated; a test fails when they drift apart).
+- **Recommendation** (`report.ts`): ranked by quadrant, then payback, then impact per unit of effort; Kill, non-positive impact and payback beyond the horizon are listed as "Not recommended now" with a reason.
+- **Guided tour**: 6 steps (`tour.ts`) that navigate to the right view and highlight the target.
 
 ## Views (hash routing)
 `#/processes` table + add/edit form + baseline input + assistant · `#/matrix` PICK chart · `#/roadmap` waves + cumulative chart · `#/report` one page, print CSS · `#/process/<id>` the calculator (scenarios, sensitivity, Markdown export).

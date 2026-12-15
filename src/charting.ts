@@ -63,13 +63,13 @@ interface SceneItem { datum?: Record<string, unknown>; mark?: { marktype?: strin
 /** Keyboard access (DASHBOARD-STANDARD.md): every clickable mark becomes a tab stop; Enter or Space activates it, focus highlights it. */
 function makeMarksKeyboardOperable(el: HTMLElement, onClick: (datum: Record<string, unknown>) => void): void {
   const seen = new Set<string>();
-  el.querySelectorAll<SVGElement>("svg .marks path").forEach((node) => {
+  el.querySelectorAll<SVGElement>("svg .role-mark path").forEach((node) => {
     const item = (node as unknown as { __data__?: SceneItem }).__data__;
     const datum = item?.datum;
     const type = item?.mark?.marktype;
     if (!datum || (type !== "symbol" && type !== "rect")) return;
     const fill = node.getAttribute("fill");
-    if (!fill || fill === "none") return;
+    if (!fill || fill === "none" || fill === "transparent") return;
     const key = String(datum.id ?? `${datum.department ?? ""}|${datum.tipProcess ?? datum.label ?? ""}`);
     if (key === "|" || seen.has(key)) return;
     seen.add(key);

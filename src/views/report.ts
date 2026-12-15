@@ -65,5 +65,5 @@ export function renderReport(root: HTMLElement, ctx: Ctx): void {
   root.querySelector("#print-report")?.addEventListener("click", () => window.print());
   const fail = (el: HTMLElement) => (e: unknown) => { el.innerHTML = `<p class="error">The chart could not be drawn: ${esc(e instanceof Error ? e.message : e)}</p>`; };
   const a = root.querySelector<HTMLElement>("#report-pick");
-  if (a) void embedChart(a, pickSpec(rows, ctx.thresholds, ctx.scale, { height: 380, plotWidth: 610 }), {}).catch(fail(a));
+  if (a) void embedChart(a, pickSpec(rows, ctx.thresholds, ctx.scale, window.matchMedia("(max-width:599px)").matches ? { compact: true, height: 340 } : { height: 380, plotWidth: 610 }), {}).catch(fail(a));
 }

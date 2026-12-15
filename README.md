@@ -9,18 +9,25 @@ A small web tool that turns assumptions about a repetitive task into a business 
 Automation proposals often claim "saves 20 hours a week" and multiply it by an hourly rate. That overstates the benefit: those hours only become savings if they lead to fewer hired hours, no overtime or an avoided hire. Decision makers need an honest, explainable number.
 
 ## Proposed solution
-A transparent calculator with explicit inputs, a realisation factor, running costs (software, AI API, maintenance), scenarios and a sensitivity analysis showing which assumption matters most.
+A transparent calculator with explicit inputs, a realisation factor, running costs (software, AI API, maintenance), scenarios and a sensitivity analysis showing which assumption matters most. The sensitivity bands and scenario factors are judgement calls and are labelled as such in the UI.
 
 ## Key features
 - Inputs: minutes per task, frequency, hourly cost, % time saved, realisation factor, implementation/software/AI API/maintenance costs, horizon
 - Outputs: capacity gain, realisable savings, net benefit per year, payback, ROI, break-even time saving
-- Conservative / expected / optimistic scenarios (factors documented in `src/roi.ts`)
-- Sensitivity analysis (each input ±20%)
-- Markdown business-case export with all assumptions listed
+- Conservative / expected / optimistic scenarios, with the factors shown under the table (defined in `src/roi.ts`)
+- Tornado-style sensitivity analysis: each input moves across its own realistic band, so the chart shows which assumption drives the result
+- Markdown business-case export and a print-friendly view ("Print / Save as PDF")
+- Responsive layout (desktop and mobile)
 - No backend, no accounts, nothing stored
 
 ## Screenshots
-![Automation ROI Calculator](docs/screenshots/calculator.png)
+**Desktop**
+
+![Automation ROI Calculator, desktop view](docs/screenshots/calculator-desktop.png)
+
+**Mobile**
+
+<img src="docs/screenshots/calculator-mobile.png" alt="Automation ROI Calculator, mobile view" width="320">
 
 ## Architecture
 Pure calculation module `src/roi.ts` (no DOM) · `src/markdown.ts` (export) · `src/main.ts` (UI only). See [docs/architecture.md](docs/architecture.md).
@@ -45,7 +52,7 @@ The pre-filled values are illustrative examples, not measured data.
 
 ## Testing
 ```bash
-npm test         # Vitest, 17 tests on all formulas, edge cases and scenarios
+npm test         # Vitest, 22 tests on formulas, edge cases, scenarios and sensitivity
 npm run typecheck
 ```
 
@@ -60,14 +67,18 @@ Makes automation proposals defensible: every number traces back to a stated assu
 - ROI = net result / total cost
 - Payback = implementation / net benefit per year × 12 (undefined if net benefit ≤ 0)
 - Break-even time saving = saving % at which net result over the horizon is 0
+- Time saved per year = minutes per task ÷ 60 × tasks per month × 12 × time saved %
+- Sensitivity bands (e.g. realisation 0.4×–1.6×, AI API cost 0.5×–3×) are documented in `SENSITIVITY_RANGES` in `src/roi.ts`
 
 ## Limitations
 - Linear model: no discounting (NPV), no ramp-up period, no inflation
 - Realisation factor is a judgement, not a measurement
 - Intangible benefits (quality, speed, error reduction) are not quantified
+- Sensitivity bands and scenario factors are my own estimates, not empirical data
+- The print layout relies on the browser's print dialog; I have not tested every browser
 
 ## Future improvements
-See [docs/backlog.md](docs/backlog.md): PDF export, shareable URL, NPV.
+See [docs/backlog.md](docs/backlog.md): shareable URL, NPV/discounting, ramp-up period.
 
 ## My contribution
-Designed the model and wrote the calculation logic, tests and UI myself (with AI assistance for scaffolding); I can explain every formula.
+I designed the model and the requirements: which inputs matter, the split between capacity gain and realisable savings, the scenarios and the sensitivity bands. The code was built with Claude Code (an AI coding assistant). I reviewed and checked all of it, including the formulas, which I can explain and verify by hand against the unit tests.

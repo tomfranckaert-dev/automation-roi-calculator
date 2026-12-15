@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { RoiInputs, calculateRoi, calculateScenarios, applyScenario, sensitivity, validateInputs } from "../src/roi";
+import { RoiInputs, SENSITIVITY_RANGES, calculateRoi, calculateScenarios, applyScenario, sensitivity, validateInputs } from "../src/roi";
 import { toMarkdown } from "../src/markdown";
 
 // Round numbers so expected values can be verified by hand.
@@ -85,14 +85,38 @@ describe("scenarios", () => {
 
 describe("sensitivity", () => {
   const rows = sensitivity(base);
+  const base0 = calculateRoi(base).netResult;
+  it("covers every input with a defined band", () => {
+    expect(rows).toHaveLength(Object.keys(SENSITIVITY_RANGES).length);
+  });
   it("is sorted by swing, largest first", () => {
     for (let i = 1; i < rows.length; i++) expect(rows[i - 1]!.swing).toBeGreaterThanOrEqual(rows[i]!.swing);
   });
-  it("hourly rate +20% raises the net result, implementation cost +20% lowers it", () => {
-    const rate = rows.find((r) => r.key === "hourlyRate")!;
+  it("bars differ: realistic bands produce distinct swings", () => {
+    const swings = new Set(rows.map((r) => Math.round(r.swing)));
+    expect(swings.size).toBe(rows.length);
+  });
+  it("is consistent with hand calculation for realisation (0.4x .. 1.6x)", () => {
+    const row = rows.find((r) => r.key === "realisationPct")!;
+    // realisation 0.5 -> 0.2 and 0.8; net = 24000*r*3 - 9000
+    expect(row.atLow).toBeCloseTo(24000 * 0.2 * 3 - 9000, 6);
+    expect(row.atHigh).toBeCloseTo(24000 * 0.8 * 3 - 9000, 6);
+  });
+  it("worst <= base <= best for every input", () => {
+    for (const r of rows) {
+      expect(r.worst).toBeLessThanOrEqual(base0 + 1e-9);
+      expect(r.best).toBeGreaterThanOrEqual(base0 - 1e-9);
+    }
+  });
+  it("higher costs are the worst case, higher benefits the best case", () => {
     const impl = rows.find((r) => r.key === "implementationCost")!;
-    expect(rate.high).toBeGreaterThan(rate.low);
-    expect(impl.high).toBeLessThan(impl.low);
+    const rate = rows.find((r) => r.key === "hourlyRate")!;
+    expect(impl.worst).toBe(impl.atHigh);
+    expect(rate.best).toBe(rate.atHigh);
+  });
+  it("clamps percentage inputs at 100%", () => {
+    const row = sensitivity({ ...base, savingPct: 0.95 }).find((r) => r.key === "savingPct")!;
+    expect(row.atHigh).toBeCloseTo(calculateRoi({ ...base, savingPct: 1 }).netResult, 6);
   });
 });
 

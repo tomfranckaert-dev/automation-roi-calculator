@@ -1,5 +1,5 @@
 import "./style.css";
-import { RoiInputs, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
+import { RoiInputs, SENSITIVITY_RANGES, SensitiveKey, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
 import { toMarkdown } from "./markdown";
 
 interface Field { key: keyof RoiInputs; label: string; step: string; group: string; pct?: boolean; hint?: string }
@@ -53,11 +53,15 @@ for (const f of FIELDS) {
   form.appendChild(wrap);
 }
 
-function tornado(): string {
+function tornado(base: number): string {
   const rows = sensitivity(state);
-  const max = Math.max(...rows.map((r) => r.swing), 1);
+  const maxSide = Math.max(...rows.flatMap((r) => [base - r.worst, r.best - base]), 1);
   const name = (k: string) => FIELDS.find((f) => f.key === k)?.label ?? k;
-  return rows.map((r) => `<div class="trow"><span>${name(r.key)}</span><div class="bar"><i style="width:${(r.swing / max) * 100}%"></i></div><b>${eur(r.swing)}</b></div>`).join("");
+  const band = (k: SensitiveKey) => `${Math.round((SENSITIVITY_RANGES[k].low - 1) * 100)}% / +${Math.round((SENSITIVITY_RANGES[k].high - 1) * 100)}%`;
+  return rows.map((r) => `<div class="trow" title="${SENSITIVITY_RANGES[r.key].reason}">
+    <span>${name(r.key)}<small>${band(r.key)}</small></span>
+    <div class="tbar"><div class="neg"><i style="width:${((base - r.worst) / maxSide) * 100}%"></i></div><div class="pos"><i style="width:${((r.best - base) / maxSide) * 100}%"></i></div></div>
+    <b>${eur(r.worst)} … ${eur(r.best)}</b></div>`).join("");
 }
 
 function render() {
@@ -78,8 +82,8 @@ function render() {
     <table><thead><tr><th></th><th>Savings / yr</th><th>Net result</th><th>ROI</th><th>Payback</th></tr></thead><tbody>
       ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>${eur(sc[n].realisedSavingsPerYear)}</td><td>${eur(sc[n].netResult)}</td><td>${pc(sc[n].roi)}</td><td>${months(sc[n].paybackMonths)}</td></tr>`).join("")}
     </tbody></table>
-    <h2>What matters most</h2><p class="note">Effect on net result when each input changes by ±20%. Inputs that multiply together (hours, volume, rate, saving, realisation) always have an equal effect; the real differences show up against the cost items.</p>
-    <div class="tornado">${tornado()}</div>
+    <h2>What matters most</h2><p class="note">Net result over the horizon when each input moves across a realistic band (shown under each name; hover for the reason). Bars: red = downside, blue = upside versus your estimate (${eur(r.netResult)}). The bands are judgement calls, not measurements.</p>
+    <div class="tornado">${tornado(r.netResult)}</div>
     <button id="export" type="button">Download business case (Markdown)</button>`;
   document.getElementById("export")?.addEventListener("click", () => {
     const blob = new Blob([toMarkdown(state, r)], { type: "text/markdown" });

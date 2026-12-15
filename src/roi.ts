@@ -137,31 +137,56 @@ export function calculateScenarios(i: RoiInputs): Record<ScenarioName, RoiResult
 
 // ---------- Sensitivity (tornado) ----------
 
+/**
+ * Realistic uncertainty band per input, as multipliers on the user's estimate.
+ * These are judgement calls, not measurements: effort estimates are usually
+ * optimistic, volumes fluctuate, and costs tend to overrun rather than undershoot.
+ * Documented in the UI so the reader can judge them.
+ */
+export const SENSITIVITY_RANGES: Record<SensitiveKey, { low: number; high: number; reason: string }> = {
+  minutesPerTask: { low: 0.8, high: 1.3, reason: "task time is often measured roughly" },
+  tasksPerMonth: { low: 0.7, high: 1.15, reason: "volumes fluctuate; growth is uncertain" },
+  hourlyRate: { low: 0.9, high: 1.1, reason: "cost rates are fairly well known" },
+  savingPct: { low: 0.8, high: 1.2, reason: "automation rarely removes 100% of the work" },
+  realisationPct: { low: 0.4, high: 1.6, reason: "hardest to predict: depends on management decisions" },
+  implementationCost: { low: 0.8, high: 1.8, reason: "projects tend to overrun" },
+  softwareCostYearly: { low: 0.9, high: 1.4, reason: "licence prices change, extra seats" },
+  aiApiCostYearly: { low: 0.5, high: 3, reason: "usage-based, easily 2-3x higher" },
+  maintenanceCostYearly: { low: 0.7, high: 2, reason: "often underestimated" },
+};
+
+export type SensitiveKey =
+  | "minutesPerTask" | "tasksPerMonth" | "hourlyRate" | "savingPct" | "realisationPct"
+  | "implementationCost" | "softwareCostYearly" | "aiApiCostYearly" | "maintenanceCostYearly";
+
 export interface SensitivityRow {
-  key: keyof RoiInputs;
-  /** Net result when the input is decreased by `delta`. */
-  low: number;
-  /** Net result when the input is increased by `delta`. */
-  high: number;
-  /** |high - low|, used for sorting. */
+  key: SensitiveKey;
+  /** Net result when the input is at its low end of the band. */
+  atLow: number;
+  /** Net result when the input is at its high end of the band. */
+  atHigh: number;
+  /** Worst and best net result of the two (a cost's high end is the worst case). */
+  worst: number;
+  best: number;
+  /** best - worst, used for sorting. */
   swing: number;
 }
 
-const SENSITIVE: (keyof RoiInputs)[] = [
-  "minutesPerTask", "tasksPerMonth", "hourlyRate", "savingPct", "realisationPct",
-  "implementationCost", "softwareCostYearly", "aiApiCostYearly", "maintenanceCostYearly",
-];
-
-/** Vary each input by ±delta (default 20%) and report the effect on net result, largest first. */
-export function sensitivity(i: RoiInputs, delta = 0.2): SensitivityRow[] {
-  const run = (k: keyof RoiInputs, factor: number) => {
+/** Move each input across its realistic band, one at a time, and report the effect on net result (largest swing first). */
+export function sensitivity(i: RoiInputs): SensitivityRow[] {
+  const run = (k: SensitiveKey, factor: number) => {
     const v = i[k] * factor;
     const bounded = k === "savingPct" || k === "realisationPct" ? clamp01(v) : v;
     return calculateRoi({ ...i, [k]: bounded }).netResult;
   };
-  return SENSITIVE.map((key) => {
-    const low = run(key, 1 - delta);
-    const high = run(key, 1 + delta);
-    return { key, low, high, swing: Math.abs(high - low) };
-  }).sort((a, b) => b.swing - a.swing);
+  return (Object.keys(SENSITIVITY_RANGES) as SensitiveKey[])
+    .map((key) => {
+      const r = SENSITIVITY_RANGES[key];
+      const atLow = run(key, r.low);
+      const atHigh = run(key, r.high);
+      const worst = Math.min(atLow, atHigh);
+      const best = Math.max(atLow, atHigh);
+      return { key, atLow, atHigh, worst, best, swing: best - worst };
+    })
+    .sort((a, b) => b.swing - a.swing);
 }

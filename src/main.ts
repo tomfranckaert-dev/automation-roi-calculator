@@ -1,103 +1,181 @@
+/** Application shell: hash routing, navigation, department/quadrant chips, what-if parameter, hover highlight, guided tour. */
 import "./tokens.css";
 import "./style.css";
-import { RoiInputs, SCENARIO_FACTORS, SENSITIVITY_RANGES, SensitiveKey, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
-import { toMarkdown } from "./markdown";
+import { departmentScale } from "./charts";
+import { disposeCharts, setHighlight } from "./charting";
+import { esc } from "./dom";
+import {
+  DEFAULT_WHATIF, QUADRANTS, WHATIF_MAX, WHATIF_MIN, applyFilters, applyWhatIf, buildHash, hasFilters, parseHash, toggleDepartment, toggleQuadrant,
+  type Route, type ViewState,
+} from "./filters";
+import { portfolioMedians } from "./metrics";
+import { analysePortfolio, type Portfolio } from "./portfolio";
+import { planRoadmap } from "./roadmap";
+import { getPortfolio, updatePortfolio } from "./store";
+import { TOUR_STEPS, tourHash } from "./tour";
+import { QUADRANT_LABEL } from "./charts";
+import { renderDetail } from "./views/detail";
+import { renderMatrix } from "./views/matrix";
+import { renderProcesses } from "./views/processes";
+import { renderReport } from "./views/report";
+import { renderRoadmap } from "./views/roadmap";
+import { bindCsvButtons, type Ctx } from "./views/shared";
 
-interface Field { key: keyof RoiInputs; label: string; step: string; group: string; pct?: boolean; hint?: string }
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const app = $("app");
+const nav = $("nav");
+const filtersEl = $("filters");
+const tourEl = $("tour");
 
-const FIELDS: Field[] = [
-  { key: "minutesPerTask", group: "The task", label: "Minutes per task", step: "1" },
-  { key: "tasksPerMonth", group: "The task", label: "Tasks per month", step: "1" },
-  { key: "hourlyRate", group: "The task", label: "Hourly cost (€)", step: "1", hint: "Fully loaded cost, not just salary." },
-  { key: "savingPct", group: "Automation effect", label: "Time saved (%)", step: "1", pct: true },
-  { key: "realisationPct", group: "Automation effect", label: "Realisation factor (%)", step: "1", pct: true, hint: "Share of freed hours that becomes real cash savings (fewer hired hours, no overtime, avoided hire)." },
-  { key: "implementationCost", group: "Costs", label: "Implementation (€, one-off)", step: "100" },
-  { key: "softwareCostYearly", group: "Costs", label: "Software (€/year)", step: "50" },
-  { key: "aiApiCostYearly", group: "Costs", label: "AI API (€/year)", step: "50" },
-  { key: "maintenanceCostYearly", group: "Costs", label: "Maintenance (€/year)", step: "50" },
-  { key: "horizonYears", group: "Evaluation", label: "Horizon (years)", step: "1" },
+const NAV: { route: Route; label: string }[] = [
+  { route: "processes", label: "Processes" }, { route: "matrix", label: "PICK chart" },
+  { route: "roadmap", label: "Roadmap" }, { route: "report", label: "Report" },
 ];
 
-// Illustrative example values, not measured data.
-const state: RoiInputs = {
-  minutesPerTask: 6, tasksPerMonth: 800, hourlyRate: 45, savingPct: 0.7, realisationPct: 0.5,
-  implementationCost: 6000, softwareCostYearly: 600, aiApiCostYearly: 300, maintenanceCostYearly: 1200, horizonYears: 3,
-};
+let current: Ctx | null = null;
+let tourStep: number | null = null;
 
-const eur = (n: number) => `€${Math.round(n).toLocaleString("en-GB")}`;
-const pc = (n: number | null) => (n === null ? "n/a" : `${(n * 100).toFixed(0)}%`);
-const months = (n: number | null) => (n === null ? "not reached" : `${n.toFixed(1)} months`);
+function departmentsOf(pf: Portfolio): string[] {
+  return [...new Set(pf.processes.map((p) => p.department).filter((d) => d !== ""))].sort();
+}
 
-const form = document.getElementById("form") as HTMLFormElement;
-const results = document.getElementById("results") as HTMLElement;
+function go(next: ViewState): void {
+  const h = buildHash(next);
+  const before = location.hash;
+  location.hash = h;
+  if (location.hash === before) render(); // same view: no hashchange event
+}
 
-let currentGroup = "";
-for (const f of FIELDS) {
-  if (f.group !== currentGroup) {
-    currentGroup = f.group;
-    const h = document.createElement("h3");
-    h.textContent = currentGroup;
-    form.appendChild(h);
+function render(): void {
+  disposeCharts();
+  const pf = getPortfolio();
+  const departments = departmentsOf(pf);
+  const view = parseHash(location.hash, departments);
+  const adjusted = applyWhatIf(pf, view.whatIf);
+  const analysis = analysePortfolio(adjusted);
+  const filtered = applyFilters(analysis.analyses, view.filters);
+  const ctx: Ctx = {
+    view, portfolio: pf, adjusted, all: analysis.analyses, thresholds: analysis.thresholds, medians: portfolioMedians(analysis.analyses),
+    filtered, roadmap: planRoadmap(filtered, pf.waveStarts), scale: departmentScale(departments), departments,
+    navigate: (patch) => go({ ...view, ...patch }),
+    update: (fn) => { updatePortfolio(fn); render(); },
+    rerender: render,
+  };
+  current = ctx;
+
+  renderChrome(ctx);
+  switch (view.route) {
+    case "processes": renderProcesses(app, ctx); break;
+    case "matrix": renderMatrix(app, ctx); break;
+    case "roadmap": renderRoadmap(app, ctx); break;
+    case "report": renderReport(app, ctx); break;
+    case "detail": renderDetail(app, ctx); break;
   }
-  const wrap = document.createElement("label");
-  wrap.textContent = f.label;
-  const input = document.createElement("input");
-  input.type = "number"; input.step = f.step; input.min = "0"; input.id = f.key;
-  input.value = String(f.pct ? state[f.key] * 100 : state[f.key]);
-  input.addEventListener("input", () => {
-    const v = input.valueAsNumber;
-    state[f.key] = f.pct ? v / 100 : v;
-    render();
-  });
-  wrap.appendChild(input);
-  if (f.hint) { const s = document.createElement("small"); s.textContent = f.hint; wrap.appendChild(s); }
-  form.appendChild(wrap);
+  const q = app.querySelector(".question")?.textContent;
+  document.title = `${q ? `${q} | ` : ""}Automation Opportunity Scanner`;
+  if (tourStep !== null) showTourCard();
 }
 
-function tornado(base: number): string {
-  const rows = sensitivity(state);
-  const maxSide = Math.max(...rows.flatMap((r) => [base - r.worst, r.best - base]), 1);
-  const name = (k: string) => FIELDS.find((f) => f.key === k)?.label ?? k;
-  const band = (k: SensitiveKey) => `${Math.round((SENSITIVITY_RANGES[k].low - 1) * 100)}% / +${Math.round((SENSITIVITY_RANGES[k].high - 1) * 100)}%`;
-  return rows.map((r) => `<div class="trow" title="${SENSITIVITY_RANGES[r.key].reason}">
-    <span>${name(r.key)}<small>${band(r.key)}</small></span>
-    <div class="tbar"><div class="neg"><i style="width:${((base - r.worst) / maxSide) * 100}%"></i></div><div class="pos"><i style="width:${((r.best - base) / maxSide) * 100}%"></i></div></div>
-    <b>${eur(r.worst)} … ${eur(r.best)}</b></div>`).join("");
+// ---------- Navigation and filter bar ----------
+
+function renderChrome(ctx: Ctx): void {
+  const v = ctx.view;
+  nav.innerHTML = NAV.map((n) => `<a href="${buildHash({ ...v, route: n.route, id: null })}"${v.route === n.route || (v.route === "detail" && n.route === "processes") ? ' aria-current="page"' : ""}>${n.label}</a>`).join("");
+
+  if (v.route === "detail") { filtersEl.innerHTML = ""; return; }
+  const f = v.filters;
+  const chip = (kind: "dept" | "quad", value: string, label: string, pressed: boolean, swatch = "") =>
+    `<button type="button" class="chip" data-${kind}="${esc(value)}" aria-pressed="${pressed}">${swatch}${esc(label)}</button>`;
+  const deptChips = ctx.departments.map((d) => {
+    const colour = ctx.scale.range[ctx.scale.domain.indexOf(d)] ?? "#363D45";
+    return chip("dept", d, d, f.departments.includes(d), `<i class="swatch" style="background:${colour}" aria-hidden="true"></i>`);
+  }).join("");
+  const quadChips = QUADRANTS.map((q) => chip("quad", q, QUADRANT_LABEL[q], f.quadrants.includes(q))).join("");
+  const k = v.whatIf.realisationFactor;
+  filtersEl.innerHTML = `<div class="filterbar" role="group" aria-label="Filters and scenario">
+    <div class="chips"><span class="fb-label">Department</span>${deptChips || "<small>none yet</small>"}</div>
+    <div class="chips"><span class="fb-label">Quadrant</span>${quadChips}</div>
+    <div class="whatif${k !== 1 ? " active" : ""}"><label><span class="fb-label">Scenario: realisation ×</span>
+      <input type="range" id="whatif" min="${WHATIF_MIN}" max="${WHATIF_MAX}" step="0.05" value="${k}" aria-describedby="whatif-note" /> <output id="whatif-out">${k.toFixed(2)}×</output></label>
+      <small id="whatif-note">Scenario. Your assumptions: 1.00×.</small>
+      <button type="button" class="secondary small" id="whatif-reset"${k === 1 ? " disabled" : ""}>Reset scenario</button></div>
+    ${hasFilters(f) || k !== 1 ? `<button type="button" class="secondary small" id="reset-all">Reset all</button>` : ""}
+    <small class="fb-help">Click a chip to filter every view. Esc clears the filters.</small></div>`;
 }
 
-function render() {
-  const errors = validateInputs(state);
-  if (errors.length) { results.innerHTML = `<div class="error"><b>Check your inputs</b><ul>${errors.map((e) => `<li>${e}</li>`).join("")}</ul></div>`; return; }
-  const r = calculateRoi(state);
-  const sc = calculateScenarios(state);
-  results.innerHTML = `
-    <div class="cards">
-      <div class="card"><span>Capacity gain / year</span><b>${eur(r.capacityGainPerYear)}</b><small>${r.hoursSavedPerYear.toFixed(0)} hours freed</small></div>
-      <div class="card hl"><span>Realisable savings / year</span><b>${eur(r.realisedSavingsPerYear)}</b><small>after realisation factor</small></div>
-      <div class="card"><span>Net benefit / year</span><b>${eur(r.netBenefitPerYear)}</b><small>after running costs</small></div>
-      <div class="card"><span>Payback</span><b>${months(r.paybackMonths)}</b></div>
-      <div class="card"><span>ROI over ${state.horizonYears} yr</span><b>${pc(r.roi)}</b><small>net ${eur(r.netResult)}</small></div>
-      <div class="card"><span>Break-even time saving</span><b>${pc(r.breakEvenSavingPct)}</b><small>vs. assumed ${pc(state.savingPct)}</small></div>
-    </div>
-    <h2>Scenarios</h2>
-    <div class="table-wrap"><table><thead><tr><th></th><th>Savings / yr</th><th>Net result</th><th>ROI</th><th>Payback</th></tr></thead><tbody>
-      ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>${eur(sc[n].realisedSavingsPerYear)}</td><td>${eur(sc[n].netResult)}</td><td>${pc(sc[n].roi)}</td><td>${months(sc[n].paybackMonths)}</td></tr>`).join("")}
-    </tbody></table></div>
-    <div class="table-wrap"><table class="factors"><caption>Scenario factors applied to your inputs</caption><thead><tr><th></th><th>Time saved</th><th>Realisation</th><th>Implementation cost</th></tr></thead><tbody>
-      ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>×${SCENARIO_FACTORS[n].saving}</td><td>×${SCENARIO_FACTORS[n].realisation}</td><td>×${SCENARIO_FACTORS[n].implementation}</td></tr>`).join("")}
-    </tbody></table></div>
-    <p class="note">These factors are assumptions, not measurements. Percentages are capped at 100%.</p>
-    <h2>What matters most</h2><p class="note">Net result over the horizon when each input moves across a realistic band (shown under each name; hover for the reason). Bars: grey = downside, blue = upside versus your estimate (${eur(r.netResult)}). The bands are judgement calls, not measurements.</p>
-    <div class="tornado">${tornado(r.netResult)}</div>
-    <p class="legend"><span><i class="d"></i>Downside (left)</span><span><i class="u"></i>Upside (right)</span></p>
-    <div class="actions"><button id="export" type="button">Download business case (Markdown)</button><button id="print" type="button" class="secondary">Print / Save as PDF</button></div>
-    <section class="print-only"><h2>Assumptions</h2><ul>${FIELDS.map((f) => `<li>${f.label}: <b>${f.pct ? Math.round(state[f.key] * 100) : state[f.key]}</b></li>`).join("")}</ul><p class="note">Illustrative calculation based on the assumptions above. Not a measured result.</p></section>`;
-  document.getElementById("print")?.addEventListener("click", () => window.print());
-  document.getElementById("export")?.addEventListener("click", () => {
-    const blob = new Blob([toMarkdown(state, r)], { type: "text/markdown" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = "business-case.md"; a.click();
-    URL.revokeObjectURL(a.href);
-  });
+filtersEl.addEventListener("click", (e) => {
+  if (!current) return;
+  const t = e.target as HTMLElement;
+  const v = current.view;
+  const dept = t.closest<HTMLElement>("[data-dept]");
+  const quad = t.closest<HTMLElement>("[data-quad]");
+  if (dept) return go({ ...v, filters: toggleDepartment(v.filters, dept.dataset.dept!) });
+  if (quad) return go({ ...v, filters: toggleQuadrant(v.filters, quad.dataset.quad as never) });
+  if (t.closest("#reset-all")) return go({ ...v, filters: { departments: [], quadrants: [] }, whatIf: DEFAULT_WHATIF });
+  if (t.closest("#whatif-reset")) return go({ ...v, whatIf: DEFAULT_WHATIF });
+});
+filtersEl.addEventListener("input", (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === "whatif") $("whatif-out").textContent = `${Number(t.value).toFixed(2)}×`;
+});
+filtersEl.addEventListener("change", (e) => {
+  const t = e.target as HTMLInputElement;
+  if (t.id === "whatif" && current) go({ ...current.view, whatIf: { realisationFactor: Number(t.value) } });
+});
+
+// ---------- Hover highlight on DOM elements, CSV buttons, Escape ----------
+
+app.addEventListener("mouseover", (e) => { const el = (e.target as HTMLElement).closest<HTMLElement>("[data-hl]"); if (el) setHighlight(el.dataset.hl ?? null); });
+app.addEventListener("mouseout", (e) => { if ((e.target as HTMLElement).closest("[data-hl]")) setHighlight(null); });
+app.addEventListener("focusin", (e) => { const el = (e.target as HTMLElement).closest<HTMLElement>("[data-hl]"); if (el) setHighlight(el.dataset.hl ?? null); });
+app.addEventListener("focusout", () => setHighlight(null));
+bindCsvButtons(document.body);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !current) return;
+  if (tourStep !== null) { closeTour(); return; }
+  if (hasFilters(current.view.filters)) go({ ...current.view, filters: { departments: [], quadrants: [] } });
+});
+
+// ---------- Guided tour ----------
+
+function startTour(): void { tourStep = 0; gotoStep(0); }
+
+function gotoStep(i: number): void {
+  tourStep = i;
+  if (!current) return;
+  const step = TOUR_STEPS[i]!;
+  const h = tourHash(step, getPortfolio(), current.view.filters, current.view.whatIf);
+  const before = location.hash;
+  location.hash = h;
+  if (location.hash === before) render();
 }
+
+function closeTour(): void {
+  tourStep = null;
+  tourEl.hidden = true;
+  document.querySelectorAll(".tour-target").forEach((el) => el.classList.remove("tour-target"));
+}
+
+function showTourCard(): void {
+  if (tourStep === null) return;
+  const step = TOUR_STEPS[tourStep]!;
+  document.querySelectorAll(".tour-target").forEach((el) => el.classList.remove("tour-target"));
+  const target = document.querySelector<HTMLElement>(step.target);
+  target?.classList.add("tour-target");
+  target?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const last = tourStep === TOUR_STEPS.length - 1;
+  tourEl.hidden = false;
+  tourEl.innerHTML = `<p class="tour-count">Step ${tourStep + 1} of ${TOUR_STEPS.length}</p><h3>${esc(step.title)}</h3><p>${esc(step.text)}</p>
+    ${target ? "" : `<p class="note">Add a process first to see this part.</p>`}
+    <div class="btn-row"><button type="button" class="secondary small" id="tour-back"${tourStep === 0 ? " disabled" : ""}>Back</button>
+    <button type="button" class="small" id="tour-next">${last ? "Finish" : "Next"}</button>
+    <button type="button" class="secondary small" id="tour-close">Close</button></div>`;
+  $("tour-back").addEventListener("click", () => gotoStep(tourStep! - 1));
+  $("tour-next").addEventListener("click", () => (last ? closeTour() : gotoStep(tourStep! + 1)));
+  $("tour-close").addEventListener("click", closeTour);
+}
+
+$("tour-start").addEventListener("click", startTour);
+window.addEventListener("hashchange", render);
 render();

@@ -3,7 +3,7 @@ import { compile } from "vega-lite";
 import {
   BRAND_CONFIG, DEPARTMENT_COLORS, DEPARTMENT_SHAPES, PICK_COLUMNS, CUMULATIVE_COLUMNS, WAVE_COLUMNS, TORNADO_COLUMNS,
   cumulativeRows, cumulativeSpec, cumulativeTable, departmentScale, pickRows, pickSpec, pickTable, tornadoRows, tornadoSpec,
-  waveBarsSpec, waveRows, DIM_OPACITY,
+  waveBarsSpec, waveRows, DIM_OPACITY, placeLabels,
 } from "../src/charts";
 import { analysePortfolio } from "../src/portfolio";
 import { planRoadmap } from "../src/roadmap";
@@ -78,6 +78,38 @@ describe("PICK chart", () => {
     expect(csv.split("\r\n")[0]).toBe("Process,Department,Impact (EUR per year),Effort (0-1),PICK quadrant,Standardise first,Evidence");
     expect(csv).toContain("Board pack assembly,Finance");
     expect(csv).toContain("Kill");
+  });
+});
+
+describe("placeLabels", () => {
+  const items = pickRows(analysis.analyses, medians).map((r) => ({ id: r.id, effort: r.effort, impact: r.impact, label: r.label }));
+  const impacts = items.map((i) => i.impact);
+  const yMax = Math.max(...impacts) * 1.18, yMin = Math.min(0, Math.min(...impacts) * 1.18);
+  it("is deterministic and returns a position for every label", () => {
+    const a = placeLabels(items, yMin, yMax);
+    expect([...a.entries()]).toEqual([...placeLabels(items, yMin, yMax).entries()]);
+    expect(a.size).toBe(items.length);
+  });
+  it("separates labels that would overlap (the three low-impact, low-effort processes)", () => {
+    const a = placeLabels(items, yMin, yMax);
+    const ys = ["p5", "p6", "p7"].map((id) => a.get(id)!);
+    expect(new Set(ys.map((y) => Math.round(y))).size).toBe(3);
+  });
+  it("keeps a label where it is when nothing is in the way", () => {
+    const single = [{ id: "x", effort: 0.3, impact: 500, label: "Only one" }];
+    expect(placeLabels(single, 0, 1000).get("x")).toBe(500);
+  });
+  it("moves the label of a point that sits exactly under another label", () => {
+    const two = [
+      { id: "a", effort: 0.3, impact: 500, label: "First process name" },
+      { id: "b", effort: 0.3, impact: 500, label: "Second process name" },
+    ];
+    const r = placeLabels(two, 0, 1000);
+    expect(r.get("a")).not.toBe(r.get("b"));
+  });
+  it("is used by the PICK spec: every row carries a labelY", () => {
+    const spec: any = pickSpec(pickRows(analysis.analyses, medians), analysis.thresholds, scale);
+    expect(spec.data.values.every((r: any) => Number.isFinite(r.labelY))).toBe(true);
   });
 });
 

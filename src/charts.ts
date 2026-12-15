@@ -71,6 +71,42 @@ export function departmentScale(allDepartments: string[]): DepartmentScale {
   };
 }
 
+// ---------- Label placement (keeps point labels readable) ----------
+
+/** Approximate plot geometry in pixels, used only to keep labels from overlapping. */
+export const LABEL_GEOMETRY = { width: 900, height: 380, charWidth: 6.4, lineHeight: 15, markerRadius: 11, dx: 13 };
+
+export interface LabelInput { id: string; effort: number; impact: number; label: string }
+
+/**
+ * Chooses a vertical shift (in data units of impact) for each label so that labels do not overlap each other
+ * or other points. Greedy, deterministic: labels are placed from top to bottom and try small vertical
+ * shifts in a fixed order. Returns a map id -> label y position (impact units).
+ */
+export function placeLabels(items: LabelInput[], yMin: number, yMax: number, geo = LABEL_GEOMETRY): Map<string, number> {
+  const toPx = (it: LabelInput) => ({ x: it.effort * geo.width, y: ((yMax - it.impact) / (yMax - yMin || 1)) * geo.height });
+  const rectOverlap = (a: { x1: number; x2: number; y1: number; y2: number }, b: typeof a) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  const markers = items.map((it) => { const p = toPx(it); return { id: it.id, x1: p.x - geo.markerRadius, x2: p.x + geo.markerRadius, y1: p.y - geo.markerRadius, y2: p.y + geo.markerRadius }; });
+  const placed: { x1: number; x2: number; y1: number; y2: number }[] = [];
+  const out = new Map<string, number>();
+  const shifts = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => k * geo.lineHeight);
+  for (const it of [...items].sort((a, b) => b.impact - a.impact || a.id.localeCompare(b.id))) {
+    const p = toPx(it);
+    const w = it.label.length * geo.charWidth;
+    const right = it.effort <= 0.62; // same rule as the chart: left-aligned labels sit to the right of the point
+    const x1 = right ? p.x + geo.dx : p.x - geo.dx - w;
+    let chosen = shifts[0]!;
+    let rect = { x1, x2: x1 + w, y1: p.y - geo.lineHeight / 2, y2: p.y + geo.lineHeight / 2 };
+    for (const sh of shifts) {
+      const r = { x1, x2: x1 + w, y1: p.y + sh - geo.lineHeight / 2, y2: p.y + sh + geo.lineHeight / 2 };
+      if (!placed.some((q) => rectOverlap(r, q)) && !markers.some((m) => m.id !== it.id && rectOverlap(r, m))) { chosen = sh; rect = r; break; }
+    }
+    placed.push(rect);
+    out.set(it.id, it.impact - (chosen / geo.height) * (yMax - yMin));
+  }
+  return out;
+}
+
 const colorEnc = (s: DepartmentScale) => ({ field: "department", type: "nominal", scale: { domain: s.domain, range: s.range }, legend: { title: "Department" } });
 const shapeEnc = (s: DepartmentScale) => ({ field: "department", type: "nominal", scale: { domain: s.domain, range: s.shapes }, legend: { title: "Department" } });
 
@@ -125,26 +161,37 @@ const PICK_TOOLTIP = [
   { field: "tipQuadrant", title: "PICK quadrant" }, { field: "tipEvidence", title: "Evidence" }, { field: "tipDefinitions", title: "Definitions" },
 ];
 
-export function pickSpec(rows: PickRow[], thresholds: { impact: number; effort: number }, scale: DepartmentScale): Spec {
+export interface PickOptions {
+  /** Chart height in pixels (default 440). */
+  height?: number;
+  /** Approximate plot width in pixels, used only for label placement (default 900). */
+  plotWidth?: number;
+}
+
+export function pickSpec(rows: PickRow[], thresholds: { impact: number; effort: number }, scale: DepartmentScale, opts: PickOptions = {}): Spec {
+  const height = opts.height ?? 440;
   const impacts = rows.map((r) => r.impact).concat(thresholds.impact);
   const yMax = Math.max(1, Math.max(...impacts) * 1.18);
   const yMin = Math.min(0, Math.min(...impacts) * 1.18);
-  const x = { field: "effort", type: "quantitative", scale: { domain: [0, 1], nice: false }, axis: { title: "Effort (0 = low, 1 = high)", format: ".1f", grid: false } };
+  const x = { field: "effort", type: "quantitative", scale: { domain: [0, 1], nice: false }, axis: { title: "Effort (0 = low, 1 = high)", format: ".1f", grid: false, values: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] } };
   const y = { field: "impact", type: "quantitative", scale: { domain: [yMin, yMax], nice: false }, axis: { title: "Impact: net benefit per year (€)", labelExpr: "'€' + format(datum.value, ',.0f')" } };
   const corner = (text: string, cx: number, cy: number, align: string, baseline: string) => ({
     data: { values: [{ cx, cy, text }] },
     mark: { type: "text", align, baseline, fontWeight: 700, fontSize: 13, color: SLATE, dx: align === "left" ? 8 : -8, dy: baseline === "top" ? 8 : -8 },
     encoding: { x: { field: "cx", type: "quantitative", scale: { domain: [0, 1] } }, y: { field: "cy", type: "quantitative", scale: { domain: [yMin, yMax] } }, text: { field: "text" } },
   });
+  const labelY = { field: "labelY", type: "quantitative", scale: { domain: [yMin, yMax], nice: false } };
   const label = (filter: string, align: string, dx: number) => ({
     transform: [{ filter }],
     mark: { type: "text", align, dx, fontSize: 12 },
-    encoding: { x, y, text: { field: "label" }, opacity: OPACITY },
+    encoding: { x, y: labelY, text: { field: "label" }, opacity: OPACITY },
   });
+  const positions = placeLabels(rows, yMin, yMax, { ...LABEL_GEOMETRY, width: opts.plotWidth ?? LABEL_GEOMETRY.width, height: height - 60 });
+  const data = rows.map((r) => ({ ...r, labelY: positions.get(r.id) ?? r.impact }));
   return {
-    $schema: SCHEMA, width: "container", height: 440, autosize: { type: "fit", contains: "padding" }, padding: { left: 5, right: 5, top: 5, bottom: 5 },
+    $schema: SCHEMA, width: "container", height, autosize: { type: "fit", contains: "padding" }, padding: { left: 5, right: 5, top: 5, bottom: 5 },
     description: "PICK chart: impact (net benefit per year) against effort for each process. Top left is Implement.",
-    params: HL_PARAM, data: { values: rows },
+    params: HL_PARAM, data: { values: data },
     layer: [
       { data: { values: [{ v: thresholds.effort }] }, mark: { type: "rule", strokeDash: [6, 4], color: SLATE }, encoding: { x: { field: "v", type: "quantitative", scale: { domain: [0, 1] } } } },
       { data: { values: [{ v: thresholds.impact }] }, mark: { type: "rule", strokeDash: [6, 4], color: SLATE }, encoding: { y: { field: "v", type: "quantitative", scale: { domain: [yMin, yMax] } } } },
@@ -185,14 +232,14 @@ export function cumulativeTable(points: CumulativePoint[]): Record<string, unkno
   return points.map((p) => ({ month: p.month, expected: Math.round(p.expected), conservative: Math.round(p.conservative) }));
 }
 
-export function cumulativeSpec(rows: CumulativeRow[], starts: { wave1: number; wave2: number; backlog: number }): Spec {
+export function cumulativeSpec(rows: CumulativeRow[], starts: { wave1: number; wave2: number; backlog: number }, height = 340): Spec {
   const x = { field: "month", type: "quantitative", scale: { domain: [0, 36], nice: false }, axis: { title: "Months from start", values: [0, 6, 12, 18, 24, 30, 36], grid: false } };
   const y = { field: "value", type: "quantitative", axis: { title: "Cumulative net benefit (€)", labelExpr: "'€' + format(datum.value, ',.0f')" } };
   const waveRows = [
     { month: starts.wave1, label: "Wave 1" }, { month: starts.wave2, label: "Wave 2" }, { month: starts.backlog, label: "Backlog" },
   ];
   return {
-    $schema: SCHEMA, width: "container", height: 340, autosize: { type: "fit", contains: "padding" }, padding: { left: 5, right: 175, top: 20, bottom: 5 },
+    $schema: SCHEMA, width: "container", height, autosize: { type: "fit", contains: "padding" }, padding: { left: 5, right: 175, top: 20, bottom: 5 },
     description: "Cumulative net benefit over 36 months, expected (solid line) and conservative (dashed line).",
     params: HL_PARAM, data: { values: rows },
     layer: [
@@ -301,6 +348,11 @@ export const TORNADO_COLUMNS: CsvColumn[] = [
 
 export function tornadoSpec(rows: TornadoRow[]): Spec {
   const base = rows[0]?.base ?? 0;
+  // Extra room on both sides so the end labels never run into the axis labels.
+  const lo = Math.min(base, ...rows.map((r) => r.worst));
+  const hi = Math.max(base, ...rows.map((r) => r.best));
+  const pad = Math.max(1, (hi - lo) * 0.14);
+  const domain = [lo - pad, hi + pad];
   const y = { field: "label", type: "nominal", sort: { field: "swing", order: "descending" }, title: null, axis: { labelLimit: 180 } };
   const xAxis = { title: "Net result over the horizon (€)", labelExpr: "'€' + format(datum.value, ',.0f')" };
   const tooltip = [{ field: "tipRange", title: "Range" }, { field: "reason", title: "Why this band" }, { field: "tipDefinition", title: "Definition" }];
@@ -309,7 +361,7 @@ export function tornadoSpec(rows: TornadoRow[]): Spec {
     description: "Tornado chart: effect on the net result when each input moves across its realistic band. Left of the line is downside, right is upside.",
     data: { values: rows },
     layer: [
-      { mark: { type: "bar", color: SLATE, height: 14 }, encoding: { y, x: { field: "worst", type: "quantitative", axis: xAxis, scale: { zero: false } }, x2: { field: "base" }, tooltip } },
+      { mark: { type: "bar", color: SLATE, height: 14 }, encoding: { y, x: { field: "worst", type: "quantitative", axis: xAxis, scale: { domain, zero: false, nice: false } }, x2: { field: "base" }, tooltip } },
       { mark: { type: "bar", color: STEEL, height: 14 }, encoding: { y, x: { field: "base", type: "quantitative" }, x2: { field: "best" }, tooltip } },
       { mark: { type: "text", align: "right", dx: -5, fontSize: 11 }, encoding: { y, x: { field: "worst", type: "quantitative" }, text: { field: "worstLabel" } } },
       { mark: { type: "text", align: "left", dx: 5, fontSize: 11 }, encoding: { y, x: { field: "best", type: "quantitative" }, text: { field: "bestLabel" } } },

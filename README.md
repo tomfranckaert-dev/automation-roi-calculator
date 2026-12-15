@@ -1,5 +1,7 @@
 # Automation ROI Calculator
 
+**Live demo:** https://tomfranckaert-dev.github.io/automation-roi-calculator/
+
 ## Executive summary
 A small web tool that turns assumptions about a repetitive task into a business case for automating it: yearly savings, payback time, ROI and break-even, in three scenarios. Its key idea: **freed-up hours are not automatically cash savings**, so capacity gain and realisable savings are shown separately.
 

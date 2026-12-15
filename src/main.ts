@@ -178,4 +178,5 @@ function showTourCard(): void {
 
 $("tour-start").addEventListener("click", startTour);
 window.addEventListener("hashchange", render);
+window.matchMedia("(max-width:599px)").addEventListener("change", render);
 render();

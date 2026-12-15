@@ -41,7 +41,7 @@ export function renderMatrix(root: HTMLElement, ctx: Ctx): void {
 
   const el = root.querySelector<HTMLElement>("#chart-pick");
   if (el) {
-    embedChart(el, pickSpec(rows, th, ctx.scale), {
+    embedChart(el, pickSpec(rows, th, ctx.scale, window.matchMedia("(max-width:599px)").matches ? { compact: true, height: 340 } : {}), {
       highlight: true,
       onClick: (d) => { if (typeof d.id === "string") ctx.navigate({ route: "detail", id: d.id }); },
     }).catch((e) => { el.innerHTML = `<p class="error">The chart could not be drawn: ${esc(e instanceof Error ? e.message : e)}. The data is available under Show data.</p>`; });

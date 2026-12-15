@@ -25,7 +25,7 @@ describe("departmentScale", () => {
     const b = departmentScale(["Customer Service", "Operations", "Finance", "HR", "Finance"]);
     expect(a).toEqual(b);
     expect(a.domain).toEqual(["Customer Service", "Finance", "HR", "Operations"]);
-    expect(a.range).toEqual(DEPARTMENT_COLORS.slice(0, 4));
+    expect(a.range).toEqual(["#42677C", "#709CB3", "#B07A4A", "#6B8F71"]);
     expect(a.shapes).toEqual(DEPARTMENT_SHAPES.slice(0, 4));
   });
   it("uses distinct colours and shapes for up to six departments and cycles beyond", () => {
@@ -33,6 +33,18 @@ describe("departmentScale", () => {
     expect(new Set(s.range.slice(0, 6)).size).toBe(6);
     expect(new Set(s.shapes.slice(0, 6)).size).toBe(6);
     expect(s.range[6]).toBe(s.range[0]);
+  });
+});
+
+describe("PICK chart compact mode", () => {
+  it("drops the point labels on small screens but keeps the points", () => {
+    const rows2 = pickRows(analysis.analyses, medians);
+    const full: any = pickSpec(rows2, analysis.thresholds, scale);
+    const compact: any = pickSpec(rows2, analysis.thresholds, scale, { compact: true, height: 340 });
+    expect(full.layer.some((l: any) => l.mark.type === "text" && l.encoding.text?.field === "label")).toBe(true);
+    expect(compact.layer.some((l: any) => l.encoding.text?.field === "label")).toBe(false);
+    expect(compact.layer.some((l: any) => l.mark.type === "point" && l.encoding.color)).toBe(true);
+    expect(compact.height).toBe(340);
   });
 });
 

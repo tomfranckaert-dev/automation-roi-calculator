@@ -52,7 +52,9 @@ export const BRAND_CONFIG: Spec = {
 
 // ---------- One fixed colour and shape per department ----------
 
-export const DEPARTMENT_COLORS = ["#42677C", "#709CB3", "#363D45", "#B07A4A", "#6B8F71", "#8C6A8F"];
+export const DEPARTMENT_COLORS = ["#42677C", "#709CB3", "#B07A4A", "#6B8F71", "#363D45", "#8C6A8F"];
+/** Fixed colours for the departments of the demo data; other names take the remaining palette colours in sorted order. */
+export const FIXED_DEPARTMENT_COLORS: Record<string, string> = { "Customer Service": "#42677C", Finance: "#709CB3", HR: "#B07A4A", Operations: "#6B8F71" };
 export const DEPARTMENT_SHAPES = ["circle", "square", "triangle-up", "diamond", "cross", "triangle-down"];
 
 export interface DepartmentScale {
@@ -64,9 +66,11 @@ export interface DepartmentScale {
 /** Assignment depends only on the sorted list of ALL departments, so it stays identical in every view and under any filter. */
 export function departmentScale(allDepartments: string[]): DepartmentScale {
   const domain = [...new Set(allDepartments)].sort();
+  const free = DEPARTMENT_COLORS.filter((c) => !domain.some((d) => FIXED_DEPARTMENT_COLORS[d] === c));
+  let next = 0;
   return {
     domain,
-    range: domain.map((_, i) => DEPARTMENT_COLORS[i % DEPARTMENT_COLORS.length]!),
+    range: domain.map((d) => FIXED_DEPARTMENT_COLORS[d] ?? free[next++ % free.length] ?? DEPARTMENT_COLORS[0]!),
     shapes: domain.map((_, i) => DEPARTMENT_SHAPES[i % DEPARTMENT_SHAPES.length]!),
   };
 }
@@ -166,6 +170,8 @@ export interface PickOptions {
   height?: number;
   /** Approximate plot width in pixels, used only for label placement (default 900). */
   plotWidth?: number;
+  /** Compact mode for small screens: no point labels (the tooltip and the data table carry the names). */
+  compact?: boolean;
 }
 
 export function pickSpec(rows: PickRow[], thresholds: { impact: number; effort: number }, scale: DepartmentScale, opts: PickOptions = {}): Spec {
@@ -199,8 +205,7 @@ export function pickSpec(rows: PickRow[], thresholds: { impact: number; effort: 
       corner("POSSIBLE", 0, yMin, "left", "bottom"), corner("KILL", 1, yMin, "right", "bottom"),
       { transform: [{ filter: "datum.flag" }], mark: { type: "point", shape: "circle", size: 900, filled: false, stroke: GRAPHITE, strokeDash: [3, 2], strokeWidth: 1.5 }, encoding: { x, y, opacity: OPACITY } },
       { mark: { type: "point", filled: true, size: 300, stroke: "#FFFFFF", strokeWidth: 1.5, cursor: "pointer" }, encoding: { x, y, color: colorEnc(scale), shape: shapeEnc(scale), opacity: OPACITY, tooltip: PICK_TOOLTIP } },
-      label("datum.effort <= 0.62", "left", 13),
-      label("datum.effort > 0.62", "right", -13),
+      ...(opts.compact ? [] : [label("datum.effort <= 0.62", "left", 13), label("datum.effort > 0.62", "right", -13)]),
     ],
     config: BRAND_CONFIG,
   };

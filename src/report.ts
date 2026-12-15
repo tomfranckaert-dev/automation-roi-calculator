@@ -4,12 +4,38 @@ import type { ProcessAnalysis, Quadrant } from "./portfolio";
 
 const PRIORITY: Record<Quadrant, number> = { implement: 0, challenge: 1, possible: 2, kill: 3 };
 
-/** Top three: Implement before Challenge before Possible, highest impact first inside a group; Kill and zero or negative impact never qualify. */
-export function topThree(analyses: ProcessAnalysis[]): ProcessAnalysis[] {
+const NO_PAYBACK = Number.POSITIVE_INFINITY;
+const paybackOf = (a: ProcessAnalysis): number => a.roi.paybackMonths ?? NO_PAYBACK;
+const returnPerEffort = (a: ProcessAnalysis): number => a.impact / Math.max(a.effort, 0.01);
+
+/** Why a process is not recommended now, or null when it qualifies. */
+export function exclusionReason(a: ProcessAnalysis, horizonMonths: number): string | null {
+  if (a.quadrant === "kill") return "high effort, low impact";
+  if (a.impact <= 0) return "no positive net benefit";
+  const pb = paybackOf(a);
+  if (pb > horizonMonths) {
+    return pb === NO_PAYBACK ? `payback not reached within ${horizonMonths} months` : `payback about ${Math.round(pb)} months, beyond the ${horizonMonths}-month horizon`;
+  }
+  return null;
+}
+
+/**
+ * Top three, ranked by quadrant (Implement, Challenge, Possible), then fastest payback, then impact per unit of effort.
+ * Kill, non-positive impact and anything whose payback lies beyond the horizon never qualify.
+ */
+export function topThree(analyses: ProcessAnalysis[], horizonMonths = 36): ProcessAnalysis[] {
   return analyses
-    .filter((a) => a.quadrant !== "kill" && a.impact > 0)
-    .sort((a, b) => PRIORITY[a.quadrant] - PRIORITY[b.quadrant] || b.impact - a.impact)
+    .filter((a) => exclusionReason(a, horizonMonths) === null)
+    .sort((a, b) => PRIORITY[a.quadrant] - PRIORITY[b.quadrant] || paybackOf(a) - paybackOf(b) || returnPerEffort(b) - returnPerEffort(a))
     .slice(0, 3);
+}
+
+/** Processes that are not recommended now, each with its reason (shown in the report). */
+export function notRecommended(analyses: ProcessAnalysis[], horizonMonths = 36): { name: string; reason: string }[] {
+  return analyses.flatMap((a) => {
+    const reason = exclusionReason(a, horizonMonths);
+    return reason ? [{ name: a.name, reason }] : [];
+  });
 }
 
 export function decisionSentence(top: ProcessAnalysis[]): string {

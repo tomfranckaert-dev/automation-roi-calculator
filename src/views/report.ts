@@ -5,13 +5,15 @@ import { esc } from "../dom";
 import { eur, months, pct } from "../format";
 import { DEFINITIONS, KPI_SOURCE, TYPE_LABEL, kpiTiles } from "../metrics";
 import { MIN_MEASUREMENTS, CV_THRESHOLD } from "../baseline";
-import { decisionSentence, topThree } from "../report";
+import { decisionSentence, notRecommended, topThree } from "../report";
 import { WAVE_LABELS } from "../roadmap";
 import { SCENARIO_FACTORS, SENSITIVITY_RANGES } from "../roi";
 import { kpiRow, viewHeader, type Ctx } from "./shared";
 
 export function renderReport(root: HTMLElement, ctx: Ctx): void {
-  const top = topThree([...ctx.filtered]);
+  const horizonMonths = ctx.portfolio.horizonYears * 12;
+  const top = topThree([...ctx.filtered], horizonMonths);
+  const skipped = notRecommended(ctx.filtered, horizonMonths);
   const rows = pickRows(ctx.filtered, ctx.medians);
   const r = ctx.roadmap;
   const f = ctx.view.filters;
@@ -33,7 +35,8 @@ export function renderReport(root: HTMLElement, ctx: Ctx): void {
       <header class="report-head"><div><p class="eyebrow">Automation Opportunity Scanner</p><h2>${esc(ctx.portfolio.name)}</h2></div><p class="note">${today}</p></header>
       ${filterNote}${scenarioNote}
       <section><h3>Recommendation</h3><p class="decision">${esc(decisionSentence(top))}</p>
-        ${top.length ? `<ol class="top3">${top.map((a) => `<li data-hl="${esc(a.id)}"><b>${esc(a.name)}</b> <small>(${esc(a.department)})</small>: ${QUADRANT_LABEL[a.quadrant]}${a.standardiseFirst ? ", standardise first" : ""} · ${eur(a.impact)} per year · payback ${a.roi.paybackMonths === null ? "not reached" : `${a.roi.paybackMonths.toFixed(1)} mo`}</li>`).join("")}</ol>` : ""}</section>
+        ${top.length ? `<ol class="top3">${top.map((a) => `<li data-hl="${esc(a.id)}"><b>${esc(a.name)}</b> <small>(${esc(a.department)})</small>: ${QUADRANT_LABEL[a.quadrant]}${a.standardiseFirst ? ", standardise first" : ""} · ${eur(a.impact)} per year · payback ${a.roi.paybackMonths === null ? "not reached" : `${a.roi.paybackMonths.toFixed(1)} mo`}</li>`).join("")}</ol>` : ""}
+        ${skipped.length ? `<p class="not-recommended"><b>Not recommended now:</b> ${skipped.map((x) => `${esc(x.name)} (${esc(x.reason)})`).join("; ")}.</p>` : ""}</section>
       ${kpiRow(kpiTiles(ctx.filtered, ctx.all))}
       <section class="avoid-break"><h3>PICK chart</h3>${ctx.filtered.length ? `<div id="report-pick" class="chart report-chart"></div>` : `<p class="empty">No processes in this view.</p>`}</section>
       <section class="avoid-break"><h3>Roadmap</h3>
@@ -62,5 +65,5 @@ export function renderReport(root: HTMLElement, ctx: Ctx): void {
   root.querySelector("#print-report")?.addEventListener("click", () => window.print());
   const fail = (el: HTMLElement) => (e: unknown) => { el.innerHTML = `<p class="error">The chart could not be drawn: ${esc(e instanceof Error ? e.message : e)}</p>`; };
   const a = root.querySelector<HTMLElement>("#report-pick");
-  if (a) void embedChart(a, pickSpec(rows, ctx.thresholds, ctx.scale, { height: 190, plotWidth: 610 }), {}).catch(fail(a));
+  if (a) void embedChart(a, pickSpec(rows, ctx.thresholds, ctx.scale, { height: 380, plotWidth: 610 }), {}).catch(fail(a));
 }

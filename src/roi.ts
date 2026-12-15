@@ -1,0 +1,167 @@
+/**
+ * Pure ROI calculation module. No DOM, no I/O: every function is deterministic
+ * and unit-tested, so every number on screen can be explained and verified.
+ */
+
+export interface RoiInputs {
+  /** Hours spent on one occurrence of the task. */
+  hoursPerTask: number;
+  /** Number of occurrences per month. */
+  tasksPerMonth: number;
+  /** Fully loaded cost per hour (EUR). */
+  hourlyRate: number;
+  /** Share of the task time removed by automation, 0..1. */
+  savingPct: number;
+  /**
+   * Share of the freed capacity that turns into real cash savings, 0..1.
+   * Freed hours are only a cost saving if they lead to fewer hired hours,
+   * avoided overtime or avoided hires; otherwise they are capacity gain.
+   */
+  realisationPct: number;
+  /** One-off implementation cost (EUR). */
+  implementationCost: number;
+  /** Yearly software/licence cost (EUR). */
+  softwareCostYearly: number;
+  /** Yearly AI API usage cost (EUR). */
+  aiApiCostYearly: number;
+  /** Yearly maintenance cost (EUR). */
+  maintenanceCostYearly: number;
+  /** Evaluation horizon in years. */
+  horizonYears: number;
+}
+
+export interface RoiResult {
+  hoursPerYear: number;
+  hoursSavedPerYear: number;
+  /** Value of freed capacity at the hourly rate (not necessarily cash). */
+  capacityGainPerYear: number;
+  /** Part of the capacity gain that is realised as cash savings. */
+  realisedSavingsPerYear: number;
+  runningCostsPerYear: number;
+  netBenefitPerYear: number;
+  totalBenefit: number;
+  totalCost: number;
+  netResult: number;
+  /** (benefit - cost) / cost over the horizon; null when cost is 0. */
+  roi: number | null;
+  /** Months until cumulative net benefit covers implementation; null if never. */
+  paybackMonths: number | null;
+  /** Saving % at which net result over the horizon is exactly 0; null if impossible. */
+  breakEvenSavingPct: number | null;
+}
+
+const MONTHS = 12;
+
+export function validateInputs(i: RoiInputs): string[] {
+  const errors: string[] = [];
+  const nonNeg: (keyof RoiInputs)[] = [
+    "hoursPerTask", "tasksPerMonth", "hourlyRate", "implementationCost",
+    "softwareCostYearly", "aiApiCostYearly", "maintenanceCostYearly",
+  ];
+  for (const k of nonNeg) {
+    if (!Number.isFinite(i[k]) || i[k] < 0) errors.push(`${k} must be a number ≥ 0`);
+  }
+  for (const k of ["savingPct", "realisationPct"] as const) {
+    if (!Number.isFinite(i[k]) || i[k] < 0 || i[k] > 1) errors.push(`${k} must be between 0 and 1`);
+  }
+  if (!Number.isFinite(i.horizonYears) || i.horizonYears <= 0) errors.push("horizonYears must be > 0");
+  return errors;
+}
+
+export function calculateRoi(i: RoiInputs): RoiResult {
+  const errors = validateInputs(i);
+  if (errors.length) throw new Error(`Invalid inputs: ${errors.join("; ")}`);
+
+  const hoursPerYear = i.hoursPerTask * i.tasksPerMonth * MONTHS;
+  const hoursSavedPerYear = hoursPerYear * i.savingPct;
+  const capacityGainPerYear = hoursSavedPerYear * i.hourlyRate;
+  const realisedSavingsPerYear = capacityGainPerYear * i.realisationPct;
+  const runningCostsPerYear = i.softwareCostYearly + i.aiApiCostYearly + i.maintenanceCostYearly;
+  const netBenefitPerYear = realisedSavingsPerYear - runningCostsPerYear;
+
+  const totalBenefit = realisedSavingsPerYear * i.horizonYears;
+  const totalCost = i.implementationCost + runningCostsPerYear * i.horizonYears;
+  const netResult = totalBenefit - totalCost;
+  const roi = totalCost > 0 ? netResult / totalCost : null;
+
+  let paybackMonths: number | null = null;
+  if (i.implementationCost === 0) paybackMonths = netBenefitPerYear >= 0 ? 0 : null;
+  else if (netBenefitPerYear > 0) paybackMonths = (i.implementationCost / netBenefitPerYear) * MONTHS;
+
+  // Realised savings needed per year so that netResult = 0.
+  const neededPerYear = totalCost / i.horizonYears;
+  const fullSavingValue = hoursPerYear * i.hourlyRate * i.realisationPct;
+  let breakEvenSavingPct: number | null = null;
+  if (fullSavingValue > 0) {
+    const pct = neededPerYear / fullSavingValue;
+    breakEvenSavingPct = pct <= 1 ? pct : null;
+  }
+
+  return {
+    hoursPerYear, hoursSavedPerYear, capacityGainPerYear, realisedSavingsPerYear,
+    runningCostsPerYear, netBenefitPerYear, totalBenefit, totalCost, netResult,
+    roi, paybackMonths, breakEvenSavingPct,
+  };
+}
+
+// ---------- Scenarios ----------
+
+export type ScenarioName = "conservative" | "expected" | "optimistic";
+
+/** Multipliers applied to the user's "expected" inputs. Documented in the UI. */
+export const SCENARIO_FACTORS: Record<ScenarioName, { saving: number; realisation: number; implementation: number }> = {
+  conservative: { saving: 0.7, realisation: 0.6, implementation: 1.3 },
+  expected: { saving: 1, realisation: 1, implementation: 1 },
+  optimistic: { saving: 1.15, realisation: 1.1, implementation: 0.9 },
+};
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+export function applyScenario(i: RoiInputs, s: ScenarioName): RoiInputs {
+  const f = SCENARIO_FACTORS[s];
+  return {
+    ...i,
+    savingPct: clamp01(i.savingPct * f.saving),
+    realisationPct: clamp01(i.realisationPct * f.realisation),
+    implementationCost: i.implementationCost * f.implementation,
+  };
+}
+
+export function calculateScenarios(i: RoiInputs): Record<ScenarioName, RoiResult> {
+  return {
+    conservative: calculateRoi(applyScenario(i, "conservative")),
+    expected: calculateRoi(applyScenario(i, "expected")),
+    optimistic: calculateRoi(applyScenario(i, "optimistic")),
+  };
+}
+
+// ---------- Sensitivity (tornado) ----------
+
+export interface SensitivityRow {
+  key: keyof RoiInputs;
+  /** Net result when the input is decreased by `delta`. */
+  low: number;
+  /** Net result when the input is increased by `delta`. */
+  high: number;
+  /** |high - low|, used for sorting. */
+  swing: number;
+}
+
+const SENSITIVE: (keyof RoiInputs)[] = [
+  "hoursPerTask", "tasksPerMonth", "hourlyRate", "savingPct", "realisationPct",
+  "implementationCost", "softwareCostYearly", "aiApiCostYearly", "maintenanceCostYearly",
+];
+
+/** Vary each input by ±delta (default 20%) and report the effect on net result, largest first. */
+export function sensitivity(i: RoiInputs, delta = 0.2): SensitivityRow[] {
+  const run = (k: keyof RoiInputs, factor: number) => {
+    const v = i[k] * factor;
+    const bounded = k === "savingPct" || k === "realisationPct" ? clamp01(v) : v;
+    return calculateRoi({ ...i, [k]: bounded }).netResult;
+  };
+  return SENSITIVE.map((key) => {
+    const low = run(key, 1 - delta);
+    const high = run(key, 1 + delta);
+    return { key, low, high, swing: Math.abs(high - low) };
+  }).sort((a, b) => b.swing - a.swing);
+}

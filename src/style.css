@@ -49,3 +49,17 @@ table.factors { margin-top:10px; font-size:.82rem; color:var(--muted); }
 table.factors caption { text-align:left; font-size:.78rem; padding:0 0 4px; color:var(--muted); font-weight:600; }
 table.factors th, table.factors td { padding:6px 12px; }
 footer p { margin:4px 0; } footer a { color:var(--accent); } .built { color:var(--ink); }
+.actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:24px; } .actions button { margin-top:0; }
+button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); } button.secondary:hover { background:var(--accent-soft); }
+.print-only { display:none; }
+@media print {
+  @page { margin:14mm; }
+  body { background:#fff; font-size:11pt; }
+  main { max-width:none; padding:0; }
+  form, .actions, footer p:first-child { display:none; }
+  .grid { display:block; }
+  .card, table, .tornado { box-shadow:none; break-inside:avoid; }
+  h2 { break-after:avoid; }
+  .print-only { display:block; break-inside:avoid; } .print-only ul { columns:2; padding-left:18px; margin:6px 0; }
+  .card.hl, tbody tr:nth-child(2), .tbar i { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}

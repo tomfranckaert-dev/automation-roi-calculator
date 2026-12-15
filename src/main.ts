@@ -88,7 +88,9 @@ function render() {
     <p class="note">These factors are assumptions, not measurements. Percentages are capped at 100%.</p>
     <h2>What matters most</h2><p class="note">Net result over the horizon when each input moves across a realistic band (shown under each name; hover for the reason). Bars: red = downside, blue = upside versus your estimate (${eur(r.netResult)}). The bands are judgement calls, not measurements.</p>
     <div class="tornado">${tornado(r.netResult)}</div>
-    <button id="export" type="button">Download business case (Markdown)</button>`;
+    <div class="actions"><button id="export" type="button">Download business case (Markdown)</button><button id="print" type="button" class="secondary">Print / Save as PDF</button></div>
+    <section class="print-only"><h2>Assumptions</h2><ul>${FIELDS.map((f) => `<li>${f.label}: <b>${f.pct ? Math.round(state[f.key] * 100) : state[f.key]}</b></li>`).join("")}</ul><p class="note">Illustrative calculation based on the assumptions above. Not a measured result.</p></section>`;
+  document.getElementById("print")?.addEventListener("click", () => window.print());
   document.getElementById("export")?.addEventListener("click", () => {
     const blob = new Blob([toMarkdown(state, r)], { type: "text/markdown" });
     const a = document.createElement("a");

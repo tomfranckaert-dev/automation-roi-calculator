@@ -1,0 +1,14 @@
+/* TF Projects design tokens v1.2 */
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+
+:root {
+ --tf-graphite:#363D45; --tf-steel:#709CB3; --tf-ivory:#FAF7F4;
+ --tf-slate:#626D77; --tf-mist:#E8F0F4; --tf-white:#FFFFFF;
+ --tf-action:#42677C; --tf-border:#DCE3E7;
+ --tf-success:#28734D; --tf-warning:#875B19; --tf-error:#A83D3D;
+ --tf-heading:Manrope,Arial,sans-serif; --tf-body:Inter,Arial,sans-serif;
+ --tf-code:'JetBrains Mono',monospace;
+ --tf-space-1:4px; --tf-space-2:8px; --tf-space-3:12px; --tf-space-4:16px;
+ --tf-space-5:24px; --tf-space-6:32px; --tf-space-7:48px; --tf-space-8:64px;
+ --tf-radius:12px; --tf-button-radius:8px; --tf-content-width:1200px;
+}

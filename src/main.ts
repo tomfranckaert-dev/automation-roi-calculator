@@ -1,3 +1,4 @@
+import "./tokens.css";
 import "./style.css";
 import { RoiInputs, SCENARIO_FACTORS, SENSITIVITY_RANGES, SensitiveKey, calculateRoi, calculateScenarios, sensitivity, validateInputs } from "./roi";
 import { toMarkdown } from "./markdown";
@@ -86,8 +87,9 @@ function render() {
       ${(["conservative", "expected", "optimistic"] as const).map((n) => `<tr><th>${n}</th><td>×${SCENARIO_FACTORS[n].saving}</td><td>×${SCENARIO_FACTORS[n].realisation}</td><td>×${SCENARIO_FACTORS[n].implementation}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="note">These factors are assumptions, not measurements. Percentages are capped at 100%.</p>
-    <h2>What matters most</h2><p class="note">Net result over the horizon when each input moves across a realistic band (shown under each name; hover for the reason). Bars: red = downside, blue = upside versus your estimate (${eur(r.netResult)}). The bands are judgement calls, not measurements.</p>
+    <h2>What matters most</h2><p class="note">Net result over the horizon when each input moves across a realistic band (shown under each name; hover for the reason). Bars: grey = downside, blue = upside versus your estimate (${eur(r.netResult)}). The bands are judgement calls, not measurements.</p>
     <div class="tornado">${tornado(r.netResult)}</div>
+    <p class="legend"><span><i class="d"></i>Downside (left)</span><span><i class="u"></i>Upside (right)</span></p>
     <div class="actions"><button id="export" type="button">Download business case (Markdown)</button><button id="print" type="button" class="secondary">Print / Save as PDF</button></div>
     <section class="print-only"><h2>Assumptions</h2><ul>${FIELDS.map((f) => `<li>${f.label}: <b>${f.pct ? Math.round(state[f.key] * 100) : state[f.key]}</b></li>`).join("")}</ul><p class="note">Illustrative calculation based on the assumptions above. Not a measured result.</p></section>`;
   document.getElementById("print")?.addEventListener("click", () => window.print());

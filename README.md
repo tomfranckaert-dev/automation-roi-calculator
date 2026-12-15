@@ -17,7 +17,7 @@ A transparent calculator with explicit inputs, a realisation factor, running cos
 - Conservative / expected / optimistic scenarios, with the factors shown under the table (defined in `src/roi.ts`)
 - Tornado-style sensitivity analysis: each input moves across its own realistic band, so the chart shows which assumption drives the result
 - Markdown business-case export and a print-friendly view ("Print / Save as PDF")
-- Responsive layout (desktop and mobile)
+- Responsive layout (desktop and mobile) in the TF Projects visual identity
 - No backend, no accounts, nothing stored
 
 ## Screenshots
@@ -33,7 +33,7 @@ A transparent calculator with explicit inputs, a realisation factor, running cos
 Pure calculation module `src/roi.ts` (no DOM) · `src/markdown.ts` (export) · `src/main.ts` (UI only). See [docs/architecture.md](docs/architecture.md).
 
 ## Tech stack
-TypeScript, Vite, Vitest, GitHub Actions, GitHub Pages.
+TypeScript, Vite, Vitest, GitHub Actions, GitHub Pages. Styled with the TF Projects design tokens (`src/tokens.css`).
 
 ## Installation
 ```bash
@@ -57,7 +57,7 @@ npm run typecheck
 ```
 
 ## Security considerations
-Runs fully client-side; no data leaves the browser, no cookies, no storage. Inputs are validated before calculation.
+Runs fully client-side: your inputs never leave the browser, and there are no cookies or storage. The only external request is loading the Manrope, Inter and JetBrains Mono fonts from Google Fonts (via `src/tokens.css`), which exposes the visitor's IP address to Google; self-host the fonts if that matters. Inputs are validated before calculation.
 
 ## Business impact
 Makes automation proposals defensible: every number traces back to a stated assumption. See [docs/business-case.md](docs/business-case.md).

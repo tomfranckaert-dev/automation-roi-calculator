@@ -111,8 +111,8 @@ export function placeLabels(items: LabelInput[], yMin: number, yMax: number, geo
   return out;
 }
 
-const colorEnc = (s: DepartmentScale) => ({ field: "department", type: "nominal", scale: { domain: s.domain, range: s.range }, legend: { title: "Department" } });
-const shapeEnc = (s: DepartmentScale) => ({ field: "department", type: "nominal", scale: { domain: s.domain, range: s.shapes }, legend: { title: "Department" } });
+const colorEnc = (s: DepartmentScale, columns?: number) => ({ field: "department", type: "nominal", scale: { domain: s.domain, range: s.range }, legend: { title: "Department", ...(columns ? { columns } : {}) } });
+const shapeEnc = (s: DepartmentScale, columns?: number) => ({ field: "department", type: "nominal", scale: { domain: s.domain, range: s.shapes }, legend: { title: "Department", ...(columns ? { columns } : {}) } });
 
 // ---------- PICK chart ----------
 
@@ -204,7 +204,7 @@ export function pickSpec(rows: PickRow[], thresholds: { impact: number; effort: 
       corner("IMPLEMENT", 0, yMax, "left", "top"), corner("CHALLENGE", 1, yMax, "right", "top"),
       corner("POSSIBLE", 0, yMin, "left", "bottom"), corner("KILL", 1, yMin, "right", "bottom"),
       { transform: [{ filter: "datum.flag" }], mark: { type: "point", shape: "circle", size: 900, filled: false, stroke: GRAPHITE, strokeDash: [3, 2], strokeWidth: 1.5 }, encoding: { x, y, opacity: OPACITY } },
-      { mark: { type: "point", filled: true, size: 300, stroke: "#FFFFFF", strokeWidth: 1.5, cursor: "pointer" }, encoding: { x, y, color: colorEnc(scale), shape: shapeEnc(scale), opacity: OPACITY, tooltip: PICK_TOOLTIP } },
+      { mark: { type: "point", filled: true, size: 300, stroke: "#FFFFFF", strokeWidth: 1.5, cursor: "pointer" }, encoding: { x, y, color: colorEnc(scale, opts.compact ? 2 : undefined), shape: shapeEnc(scale, opts.compact ? 2 : undefined), opacity: OPACITY, tooltip: PICK_TOOLTIP } },
       ...(opts.compact ? [] : [label("datum.effort <= 0.62", "left", 13), label("datum.effort > 0.62", "right", -13)]),
     ],
     config: BRAND_CONFIG,

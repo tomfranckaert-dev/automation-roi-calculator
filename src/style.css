@@ -203,3 +203,6 @@ footer p { margin:var(--tf-space-1) 0; } .built { color:var(--tf-graphite); }
 }
 
 .report td small, .report .top3 small { display:inline; }
+
+svg path[tabindex] { outline:none; }
+svg path[tabindex]:focus-visible { outline:3px solid #42677C; outline-offset:3px; }

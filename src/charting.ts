@@ -54,5 +54,36 @@ export async function embedChart(el: HTMLElement, spec: Spec, handlers: ChartHan
   }
   if (handlers.onClick) {
     view.addEventListener("click", (_e, item) => { if (item?.datum) handlers.onClick!(item.datum); });
+    makeMarksKeyboardOperable(el, handlers.onClick);
   }
+}
+
+interface SceneItem { datum?: Record<string, unknown>; mark?: { marktype?: string } }
+
+/** Keyboard access (DASHBOARD-STANDARD.md): every clickable mark becomes a tab stop; Enter or Space activates it, focus highlights it. */
+function makeMarksKeyboardOperable(el: HTMLElement, onClick: (datum: Record<string, unknown>) => void): void {
+  const seen = new Set<string>();
+  el.querySelectorAll<SVGElement>("svg .marks path").forEach((node) => {
+    const item = (node as unknown as { __data__?: SceneItem }).__data__;
+    const datum = item?.datum;
+    const type = item?.mark?.marktype;
+    if (!datum || (type !== "symbol" && type !== "rect")) return;
+    const fill = node.getAttribute("fill");
+    if (!fill || fill === "none") return;
+    const key = String(datum.id ?? `${datum.department ?? ""}|${datum.tipProcess ?? datum.label ?? ""}`);
+    if (key === "|" || seen.has(key)) return;
+    seen.add(key);
+    const name = String(datum.tipProcess ?? datum.label ?? datum.department ?? key);
+    node.setAttribute("tabindex", "0");
+    node.setAttribute("role", "button");
+    node.setAttribute("aria-label", `${name}. Press Enter to open.`);
+    node.addEventListener("keydown", (e) => {
+      const k = (e as KeyboardEvent).key;
+      if (k === "Enter" || k === " ") { e.preventDefault(); onClick(datum); }
+    });
+    if (typeof datum.id === "string") {
+      node.addEventListener("focus", () => setHighlight(datum.id as string));
+      node.addEventListener("blur", () => setHighlight(null));
+    }
+  });
 }

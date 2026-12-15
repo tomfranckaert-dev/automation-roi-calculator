@@ -3,28 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Automation ROI Calculator | TF Projects</title>
+  <title>Automation Opportunity Scanner | TF Projects</title>
+  <meta name="description" content="Inventory your processes, measure a baseline, score feasibility and see which automations to build first, with a PICK chart, roadmap and one-page report." />
   <link rel="icon" type="image/svg+xml" href="/TF-icon.svg" />
-  <meta name="description" content="Estimate payback, ROI and break-even of a business automation, separating capacity gain from realisable cost savings." />
 </head>
 <body>
-  <main>
-    <header>
-      <img class="logo" src="/TF-logo.svg" alt="Tom Franckaert Projects" width="120" height="74" />
-      <div>
-        <h1>Automation ROI Calculator</h1>
-        <p class="lead">Enter your assumptions. Results update live. Capacity gain is shown separately from realisable cost savings.</p>
-      </div>
-    </header>
-    <div class="grid">
-      <form id="form" aria-label="Inputs"></form>
-      <section id="results" aria-live="polite"></section>
+  <a class="skip-link" href="#app">Skip to content</a>
+  <header class="app-header">
+    <img class="logo" src="/TF-icon.svg" alt="TF Projects" width="40" height="40" />
+    <div class="app-title">
+      <h1>Automation Opportunity Scanner</h1>
+      <p class="lead">Inventory, measure, score and prioritise: which processes should we automate first?</p>
     </div>
-    <footer>
-      <p>All calculations run in your browser. Nothing is stored or sent. Results depend entirely on the assumptions you enter.</p>
-      <p class="built">Built by <strong>Tom Franckaert</strong> · TF Projects · <a href="https://github.com/tomfranckaert-dev" target="_blank" rel="noopener">GitHub profile</a> · <a href="https://github.com/tomfranckaert-dev/automation-roi-calculator" target="_blank" rel="noopener">Source code</a></p>
-    </footer>
-  </main>
+    <button type="button" id="tour-start" class="secondary">Start guided tour</button>
+  </header>
+  <nav id="nav" class="nav" aria-label="Views"></nav>
+  <div id="filters"></div>
+  <main id="app" tabindex="-1"></main>
+  <footer>
+    <p>Everything runs in your browser and is saved in this browser only. Your inputs never leave it. The only external request is loading the fonts from Google Fonts. The demo portfolio (Brightwater Services) is fictional.</p>
+    <p class="built">Built by <strong>Tom Franckaert</strong> · TF Projects · <a href="https://github.com/tomfranckaert-dev" target="_blank" rel="noopener">GitHub profile</a> · <a href="https://github.com/tomfranckaert-dev/automation-roi-calculator" target="_blank" rel="noopener">Source code</a></p>
+  </footer>
+  <aside id="tour" role="dialog" aria-label="Guided tour" hidden></aside>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
